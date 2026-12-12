@@ -86,14 +86,33 @@ def build_payload() -> dict:
     tests = records(pd.read_csv(DATA_DIR / "stat_tests.csv"))
     models = records(pd.read_csv(DATA_DIR / "forecast_model_summary.csv"))
 
+    start = pd.Timestamp(dates[0])
+    end = pd.Timestamp(dates[-1])
+    week1_end = min(start + pd.Timedelta(days=6), end)
+    presets = [{"key": "all", "label": "Весь", "from": dates[0], "to": dates[-1]}]
+    presets.append(
+        {"key": "w1", "label": "1-я нед.", "from": dates[0], "to": week1_end.strftime("%Y-%m-%d")}
+    )
+    if week1_end < end:
+        presets.append(
+            {
+                "key": "w2",
+                "label": "2-я нед.",
+                "from": (week1_end + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                "to": dates[-1],
+            }
+        )
+
     meta = {
         "generated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
         "dates": dates,
         "cities": cities,
         "devices": devices,
         "ages": ages,
+        "users": users,
         "groups": ["A", "B"],
         "test_period": {"from": dates[0], "to": dates[-1]},
+        "period_presets": presets,
         "totals": {
             "users": int(sessions["user_id"].nunique()),
             "sessions": int(len(sessions)),

@@ -80,7 +80,7 @@ button{cursor:pointer}
 .crumbs b{color:var(--muted);font-weight:500}
 h1{font-size:25px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;font-weight:700}
 .subtitle{font-size:12.5px;color:var(--muted);margin:0}
-.top-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding-top:4px}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding-top:4px;flex-wrap:wrap;justify-content:flex-end}
 .updated{font-size:11.5px;color:var(--muted-2);text-align:right;line-height:1.35}
 .btn{
   border:1px solid var(--line);background:#fff;color:#344054;border-radius:10px;
@@ -109,6 +109,13 @@ h1{font-size:25px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;font-weig
 .period-row{display:flex;align-items:center;gap:6px}
 .period-row input{width:112px}
 .period-row span{color:var(--muted-2);font-size:11px}
+.period-presets{display:flex;gap:3px;margin-top:2px;flex-wrap:wrap}
+.period-presets button{
+  border:0;background:transparent;color:#7c8798;border-radius:6px;padding:3px 7px;
+  font-size:10.5px;font-weight:500;transition:all .15s;
+}
+.period-presets button:hover{color:#344054}
+.period-presets button.active{background:var(--blue-soft);color:#2f4bd8;font-weight:600}
 .seg{display:inline-flex;background:#f2f4f9;border-radius:9px;padding:3px;gap:2px}
 .seg button{
   border:0;background:transparent;color:#667085;border-radius:7px;padding:6px 10px;
@@ -117,6 +124,64 @@ h1{font-size:25px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;font-weig
 .seg button.active{background:#fff;color:#111827;box-shadow:0 1px 2px rgba(16,24,40,.10)}
 .seg button:hover:not(.active){color:#344054}
 .filter-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn.ghost{background:#fbfcfe;color:#667085;padding:7px 10px}
+.btn.ghost:hover{color:#344054}
+.active-filters{
+  flex-basis:100%;display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  border-top:1px dashed #e7eaf1;padding-top:10px;margin-top:1px;
+}
+.active-filters .label{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted-2);font-weight:600}
+.chip.filter-chip{background:#f2f4f9;color:#344054;padding-right:6px}
+.chip.filter-chip button{color:#667085;font-size:14px;padding:0 2px}
+.chip.filter-chip button:hover{color:#e5484d}
+.chip-clear{
+  border:0;background:transparent;color:#335cff;font-size:11px;font-weight:600;
+  padding:4px 6px;border-radius:6px;
+}
+.chip-clear:hover{background:var(--blue-soft)}
+.tipbar{
+  display:flex;align-items:flex-start;gap:10px;background:#eef4ff;border:1px solid #dfe8ff;
+  color:#2f4bd8;border-radius:12px;padding:10px 13px;font-size:11.8px;line-height:1.5;margin-bottom:14px;
+}
+.tipbar .tip-icon{
+  flex:0 0 18px;width:18px;height:18px;border-radius:50%;background:#335cff;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px;
+}
+.tipbar b{color:#1d3bbf}
+.glossary{
+  background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 15px;
+  margin:-4px 0 14px;box-shadow:none;
+}
+.glossary summary{
+  cursor:pointer;padding:10px 0;font-size:11.5px;font-weight:600;color:#475467;
+  list-style:none;display:flex;align-items:center;gap:7px;
+}
+.glossary summary::-webkit-details-marker{display:none}
+.glossary summary::before{content:"?";width:16px;height:16px;border-radius:50%;background:#f2f4f9;color:#667085;font-size:10px;display:flex;align-items:center;justify-content:center}
+.glossary[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+.glossary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-bottom:12px}
+.glossary-grid b{display:block;font-size:11px;color:#1f2937;margin-bottom:2px}
+.glossary-grid p{font-size:10.8px;color:var(--muted);margin:0;line-height:1.5}
+.help{
+  display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;
+  border-radius:50%;background:#f2f4f9;color:#98a2b3;font-size:9.5px;font-weight:700;
+  margin-left:4px;cursor:help;vertical-align:1px;
+}
+.table-title{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:14px 0 2px;padding-top:12px;border-top:1px solid #f0f2f7;
+}
+.table-title h3{font-size:11.5px;margin:0;font-weight:650;color:#344054}
+.table-title span{font-size:10.5px;color:var(--muted-2)}
+tr.weekend td{background:#fafbfe}
+tr.total-row td{font-weight:650;color:#1f2937;background:#fbfcfe}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+  background:#111827;color:#fff;padding:10px 16px;border-radius:10px;
+  font-size:12.5px;box-shadow:0 10px 30px rgba(16,24,40,.25);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 .chip{
   display:inline-flex;align-items:center;gap:6px;background:var(--blue-soft);color:#2f4bd8;
   border-radius:999px;padding:5px 10px;font-size:11px;font-weight:500;
@@ -167,6 +232,8 @@ h1{font-size:25px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;font-weig
 .plot.tall{height:370px}
 .plot.forecast{height:410px}
 .hint{font-size:10.5px;color:var(--muted-2);white-space:nowrap}
+.hint.wrap{white-space:normal;line-height:1.55}
+.print-meta{display:none}
 .empty{
   display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted-2);
   font-size:12.5px;text-align:center;padding:20px;
@@ -216,6 +283,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
   .main{padding:18px 18px 32px}
   .grid{grid-template-columns:1fr}
   .notes{grid-template-columns:1fr}
+  .glossary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:700px){
   .app{display:block}
@@ -233,7 +301,19 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
   .filter{flex:1 1 140px}
   .filter.period{flex-basis:100%}
   .filter-actions{margin-left:0;width:100%}
+  .glossary-grid{grid-template-columns:1fr}
   .plot,.plot.tall{height:300px}
+}
+@media print{
+  body{background:#fff}
+  .sidebar,.top-actions,.filters,.tipbar,.glossary,.toast,.footer{display:none !important}
+  .main{padding:0}
+  .card,.kpi{box-shadow:none;break-inside:avoid}
+  .grid{grid-template-columns:1fr 1fr}
+  .card.full{grid-column:1 / -1}
+  .plot{height:260px !important}
+  .plot.tall,.plot.forecast{height:320px !important}
+  .print-meta{display:block;font-size:11px;color:#475467;border-bottom:1px solid #e7eaf1;padding-bottom:8px;margin-bottom:12px}
 }
 </style>
 </head>
@@ -263,7 +343,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
     <div class="sidebar-foot">
       <div class="label">Период теста</div>
       <div class="value"><span class="dot"></span>27.10 — 10.11.2025</div>
-      <div class="value" style="margin-top:5px">5 000 пользователей<br>35 328 сессий</div>
+      <div class="value" style="margin-top:5px">4 981 пользователь<br>35 204 сессии</div>
     </div>
   </aside>
 
@@ -276,12 +356,21 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
       </div>
       <div class="top-actions">
         <div class="updated">Обновлено<br><b id="generatedAt">—</b></div>
+        <button class="btn" id="exportBtn" type="button" title="Скачать отфильтрованные данные в CSV">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+          <span id="exportLabel">CSV</span>
+        </button>
+        <button class="btn" id="printBtn" type="button" title="Печать или сохранение в PDF">
+          <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M8 17h8v4H8z"/></svg>
+          Печать
+        </button>
         <button class="btn" id="resetBtn" type="button">
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           Сбросить
         </button>
       </div>
     </header>
+    <div class="print-meta" id="printMeta"></div>
 
     <section id="abView">
       <div class="filters" id="abFilters">
@@ -292,6 +381,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
             <span>—</span>
             <input type="date" id="dateTo" aria-label="Дата окончания">
           </div>
+          <div class="period-presets" id="periodSeg"></div>
         </div>
         <div class="filter">
           <label>Город</label>
@@ -315,13 +405,30 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
         </div>
         <div class="filter-actions">
           <span class="chip" id="rowsChip">—</span>
+          <button class="btn ghost" id="clearFiltersBtn" type="button" title="Снять все фильтры">Очистить</button>
         </div>
+        <div class="active-filters" id="activeFilters" hidden></div>
       </div>
+
+      <div class="tipbar">
+        <span class="tip-icon">i</span>
+        <span><b>Как пользоваться:</b> выберите период и срезы в фильтрах — все KPI и графики пересчитаются. Наведите курсор на столбец или точку, чтобы увидеть числа и доверительный интервал. Вкладка «Прогноз» показывает трафик отдельно.</span>
+      </div>
+
+      <details class="glossary">
+        <summary>Что означают метрики и p-value</summary>
+        <div class="glossary-grid">
+          <div><b>Конверсия</b><p>Доля сессий, в которых была транзакция. Это основная метрика теста.</p></div>
+          <div><b>p-value</b><p>Вероятность увидеть такую разницу, если эффекта на самом деле нет. Меньше 0,05 — разница статистически значима.</p></div>
+          <div><b>Доверительный интервал</b><p>Диапазон, в котором с 95 % вероятностью находится истинное значение метрики.</p></div>
+          <div><b>Сессии на пользователя</b><p>Завершённые сессии, делённые на уникальных пользователей за выбранный период.</p></div>
+        </div>
+      </details>
 
       <section class="kpis">
         <article class="kpi">
           <div class="kpi-top">
-            <span class="kpi-label">Пользователей в тесте</span>
+            <span class="kpi-label">Пользователей в A/B <span class="help" title="Уникальные пользователи с группой A или B за выбранный период. 19 пользователей без группы исключены.">?</span></span>
             <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           </div>
           <div class="kpi-value" id="kpiUsers">—</div>
@@ -331,7 +438,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 
         <article class="kpi alt">
           <div class="kpi-top">
-            <span class="kpi-label">Конверсия сессии в транзакцию</span>
+            <span class="kpi-label">Конверсия сессии <span class="help" title="Доля сессий с транзакцией. Основная метрика A/B-теста.">?</span></span>
             <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 9l-5 5-3-3-4 4"/></svg></span>
           </div>
           <div class="kpi-value" id="kpiConv">—</div>
@@ -341,7 +448,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 
         <article class="kpi pval">
           <div class="kpi-top">
-            <span class="kpi-label">p-value различий</span>
+            <span class="kpi-label">p-value различий <span class="help" title="Z-тест для двух пропорций. p < 0,05 означает статистически значимую разницу.">?</span></span>
             <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M4 19c3-8 5-12 8-12s5 4 8 12"/><path d="M7 19h10"/></svg></span>
           </div>
           <div class="kpi-value" id="kpiP">—</div>
@@ -351,7 +458,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 
         <article class="kpi">
           <div class="kpi-top">
-            <span class="kpi-label">Сессий на пользователя</span>
+            <span class="kpi-label">Сессий на пользователя <span class="help" title="Завершённые сессии, делённые на уникальных пользователей за выбранный период.">?</span></span>
             <span class="kpi-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg></span>
           </div>
           <div class="kpi-value" id="kpiSpu">—</div>
@@ -365,7 +472,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
           <div class="card-head">
             <div>
               <h2>Конверсия в транзакцию по группам</h2>
-              <p>Доля сессий с транзакцией, 95 % доверительный интервал</p>
+              <p id="convCardSub">Доля сессий с транзакцией, 95 % доверительный интервал</p>
             </div>
             <div class="card-tools"><span class="hint">Wilson CI</span></div>
           </div>
@@ -376,7 +483,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
           <div class="card-head">
             <div>
               <h2>Сессии на пользователя по группам</h2>
-              <p>Завершённые сессии / уникальные пользователи</p>
+              <p id="spuCardSub">Завершённые сессии / уникальные пользователи</p>
             </div>
             <div class="card-tools"><span class="hint">95 % CI</span></div>
           </div>
@@ -404,7 +511,8 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
             </div>
           </div>
           <div class="plot tall" id="chartSlices"></div>
-          <div class="hint" style="margin-top:2px">* — меньше 30 пользователей или 100 сессий: оценка ненадёжна. Фильтр по выбранному измерению не применяется к его же графику.</div>
+          <div class="hint wrap" style="margin-top:2px">* — меньше 30 пользователей или 100 сессий: оценка ненадёжна. Фильтр по выбранному измерению не применяется к его же графику.</div>
+          <div id="sliceTable"></div>
         </article>
       </section>
 
@@ -500,11 +608,31 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
           <div class="card-head">
             <div>
               <h2>Факт, модель и прогноз</h2>
-              <p id="forecastChartSub">Ежедневные визиты; закрашенная область — 90 % доверительный интервал</p>
+              <p id="forecastChartSub">Ежедневные визиты; серая заливка — выходные, голубая область — 90 % интервал</p>
             </div>
             <div class="card-tools"><span class="hint">наведите на точку</span></div>
           </div>
           <div class="plot forecast" id="chartForecast"></div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card full">
+          <div class="card-head">
+            <div>
+              <h2>Прогноз по дням</h2>
+              <p>14 дней горизонта; интервал — 90 % доверительный</p>
+            </div>
+            <div class="card-tools"><span class="hint">Holt-Winters</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Дата</th><th>День</th><th class="num">Прогноз, визитов</th><th class="num">90 % интервал</th></tr>
+              </thead>
+              <tbody id="forecastDaysBody"></tbody>
+            </table>
+          </div>
         </article>
       </section>
 
@@ -549,6 +677,7 @@ tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
     </div>
   </main>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>__PLOTLY_JS__</script>
 <script>const DATA = __DATA_JSON__;</script>

@@ -9,6 +9,8 @@
   var AGE_ORDER = ["18-25", "26-35", "36-45", "45+", "<18", "Не указан"];
   var DEVICE_ORDER = ["Android", "iOS", "Не указан"];
   var Z = 1.959963984540054;
+  var DOW = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  var toastTimer = null;
   var plotConfig = { responsive: true, displayModeBar: false, displaylogo: false };
   var state = {
     tab: "ab",
@@ -72,6 +74,33 @@
   function dateShort(iso) {
     if (!iso || iso.length < 10) return iso || "";
     return iso.slice(8, 10) + "." + iso.slice(5, 7);
+  }
+  function setPrintMeta(text) {
+    var el = document.getElementById("printMeta");
+    if (el) el.textContent = text;
+  }
+  function showToast(msg) {    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+  function csvCell(value) {
+    var s = value == null ? "" : String(value);
+    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCsv(filename, rows) {
+    var text = "\ufeff" + rows.map(function (r) { return r.map(csvCell).join(";"); }).join("\r\n");
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
   /* ---------- statistics ---------- */
@@ -162,6 +191,7 @@
       users: u, sessions: n, txn: acc.txn,
       conv: conv, convLow: ci[0], convHigh: ci[1],
       spu: spu, spuLow: sci[0], spuHigh: sci[1],
+      reliable: u >= 30 && n >= 100,
       counts: counts
     };
   }
@@ -328,19 +358,20 @@
       addTo(acc[val][S.g[j]], S.u[j], S.t[j]);
     }
     var vals = dimSort(dim, Object.keys(acc), acc);
-    var ps = [], qmap = {};
+    var psConv = [], psSpu = [];
     var rows = vals.map(function (v) {
       var A = accStats(acc[v][0]), B = accStats(acc[v][1]);
-      var p = zTest(acc[v][0].txn, acc[v][0].sessions, acc[v][1].txn, acc[v][1].sessions);
-      ps.push(isFinite(p) ? p : 1);
-      return { value: v, A: A, B: B, p: p };
+      var pConv = zTest(acc[v][0].txn, acc[v][0].sessions, acc[v][1].txn, acc[v][1].sessions);
+      var pSpu = welchTest(A.counts, B.counts);
+      psConv.push(isFinite(pConv) ? pConv : 1);
+      psSpu.push(isFinite(pSpu) ? pSpu : 1);
+      return { value: v, A: A, B: B, pConv: pConv, pSpu: pSpu };
     });
-    var qs = bhFdr(ps);
-    rows.forEach(function (r, i) { r.q = qs[i]; });
+    var qConv = bhFdr(psConv), qSpu = bhFdr(psSpu);
+    rows.forEach(function (r, i) { r.qConv = qConv[i]; r.qSpu = qSpu[i]; });
     return rows;
   }
-  function sliceChart(el, dim, metric) {
-    var rows = computeSlices(dim);
+  function sliceChart(el, rows, dim, metric) {
     if (!rows.length) { emptyPlot(el, "Нет данных для выбранных фильтров"); return; }
     var xs = rows.map(function (r) { return r.value; });
     var ticktext = rows.map(function (r) {
@@ -384,13 +415,14 @@
       ys.push(isFinite(v) ? v : null);
       plus.push(isFinite(hi) && isFinite(v) ? hi - v : 0);
       minus.push(isFinite(lo) && isFinite(v) ? v - lo : 0);
-      var q = r.q;
+      var p = metric === "conv" ? r.pConv : r.pSpu;
+      var q = metric === "conv" ? r.qConv : r.qSpu;
       custom.push(
         "<b>" + esc(r.value) + "</b> · группа " + GROUPS[gi] +
         "<br>" + (metric === "conv" ? "Конверсия: " + pct(st.conv) : "Сессий на пользователя: " + n2(st.spu)) +
         "<br>95\u00A0% ДИ: " + (metric === "conv" ? pct(lo / 100) + " – " + pct(hi / 100) : n2(lo) + " – " + n2(hi)) +
         "<br>Сессий: " + n0(st.sessions) + " · пользователей: " + n0(st.users) +
-        "<br>p-value: " + fmtP(r.p) + " · FDR: " + fmtP(q) +
+        "<br>p-value: " + fmtP(p) + " · FDR: " + fmtP(q) +
         (st.reliable ? "" : "<br><i>малая выборка — оценка ненадёжна</i>")
       );
     });
@@ -403,6 +435,43 @@
     };
   }
 
+  /* ---------- slice table ---------- */
+  function sliceTable(rows, metric) {
+    var el = document.getElementById("sliceTable");
+    if (!el) return;
+    if (!rows.length) { el.innerHTML = ""; return; }
+    var isConv = metric === "conv";
+    var unit = isConv ? ", %" : ", сес./чел.";
+    var head = '<div class="table-title"><h3>Детали по срезам</h3>' +
+      '<span>p-value с поправкой FDR · * малая выборка</span></div>' +
+      '<div class="table-wrap"><table><thead><tr>' +
+      '<th>Срез</th><th class="num">Сессии A / B</th>' +
+      '<th class="num">A' + unit + '</th><th class="num">B' + unit + '</th>' +
+      '<th class="num">B − A</th><th class="num">p (FDR)</th><th>Вывод</th>' +
+      "</tr></thead><tbody>";
+    var body = rows.map(function (r) {
+      var p = isConv ? r.pConv : r.pSpu;
+      var q = isConv ? r.qConv : r.qSpu;
+      var reliable = r.A.reliable && r.B.reliable;
+      var sig = reliable && isFinite(q) && q < 0.05;
+      var av = isConv ? pct(r.A.conv, 2) : n2(r.A.spu);
+      var bv = isConv ? pct(r.B.conv, 2) : n2(r.B.spu);
+      var diff = isConv ? pp(r.B.conv - r.A.conv) : signed(r.B.spu - r.A.spu, 2);
+      return '<tr class="' + (sig ? "sig" : "") + '">' +
+        '<td><span class="metric-name">' + esc(r.value) + (reliable ? "" : " *") + "</span>" +
+        (reliable ? "" : '<span class="test-note">малая выборка</span>') + "</td>" +
+        '<td class="num">' + n0(r.A.sessions) + " / " + n0(r.B.sessions) + "</td>" +
+        '<td class="num">' + av + "</td>" +
+        '<td class="num">' + bv + "</td>" +
+        '<td class="num">' + diff + "</td>" +
+        '<td class="num"><b>' + fmtP(q) + "</b></td>" +
+        '<td><span class="pill ' + (sig ? "sig" : "ns") + '">' +
+        (sig ? "значимо" : "не значимо") + "</span></td>" +
+        "</tr>";
+    }).join("");
+    el.innerHTML = head + body + "</tbody></table></div>";
+  }
+
   /* ---------- KPIs ---------- */
   function setKpiUsers(st, groups) {
     document.getElementById("kpiUsers").textContent = n0(st.users);
@@ -410,7 +479,7 @@
     document.getElementById("kpiUsersSub").innerHTML =
       '<span class="a">A</span> ' + n0(gA.users) + ' · <span class="b">B</span> ' + n0(gB.users);
     document.getElementById("kpiUsersFoot").innerHTML =
-      "Сессий: <b>" + n0(st.sessions) + "</b> · период " + dateShort(state.dateFrom) + "–" + dateShort(state.dateTo);
+      "Сессий: <b>" + n0(st.sessions) + "</b> · 19 без группы исключены";
   }
   function setKpiConv(st, groups) {
     document.getElementById("kpiConv").textContent = pct(st.conv);
@@ -489,7 +558,29 @@
     var dimName = state.dim === "city" ? "городам" : state.dim === "device" ? "устройствам" : "возрастным группам";
     document.getElementById("sliceSubtitle").textContent =
       (state.metric === "conv" ? "Конверсия сессии в транзакцию" : "Сессии на пользователя") + " по " + dimName;
-    sliceChart(document.getElementById("chartSlices"), state.dim, state.metric);
+
+    var both = g[0].sessions > 0 && g[1].sessions > 0;
+    var pConv = both ? zTest(g[0].txn, g[0].sessions, g[1].txn, g[1].sessions) : NaN;
+    var pSpu = both ? welchTest(g[0].counts, g[1].counts) : NaN;
+    document.getElementById("convCardSub").innerHTML = both
+      ? "Доля сессий с транзакцией · B − A <b>" + pp(g[1].conv - g[0].conv) + "</b> · p = <b>" + fmtP(pConv) + "</b>"
+      : "Доля сессий с транзакцией · выберите обе группы для сравнения";
+    document.getElementById("spuCardSub").innerHTML = both
+      ? "Завершённые сессии / уникальные пользователи · B − A <b>" + signed(g[1].spu - g[0].spu, 2) + "</b> · Welch p = <b>" + fmtP(pSpu) + "</b>"
+      : "Завершённые сессии / уникальные пользователи · выберите обе группы";
+
+    var sliceRows = computeSlices(state.dim);
+    sliceChart(document.getElementById("chartSlices"), sliceRows, state.dim, state.metric);
+    sliceTable(sliceRows, state.metric);
+    renderActiveFilters();
+
+    var metaParts = ["A/B-тест", "период " + dateRu(state.dateFrom) + " — " + dateRu(state.dateTo)];
+    if (state.city !== "all") metaParts.push("город: " + state.city);
+    if (state.device !== "all") metaParts.push("устройство: " + state.device);
+    if (state.age !== "all") metaParts.push("возраст: " + state.age);
+    metaParts.push("группа: " + (state.group === "all" ? "A и B" : state.group === "0" ? "A" : "B"));
+    metaParts.push(n0(st.sessions) + " сессий, " + n0(st.users) + " пользователей");
+    setPrintMeta(metaParts.join(" · "));
   }
 
   /* ---------- forecast ---------- */
@@ -608,6 +699,21 @@
         '<td><span class="pill ' + (m.is_selected ? "sig" : "ns") + '">' +
         (m.is_selected ? "выбрана" : "—") + "</span></td></tr>";
     }).join("");
+
+    var fbody = document.getElementById("forecastDaysBody");
+    fbody.innerHTML = fut.map(function (r) {
+      return '<tr class="' + (r.dow >= 6 ? "weekend" : "") + '">' +
+        "<td>" + dateRu(r.d) + "</td>" +
+        "<td>" + (DOW[r.dow - 1] || "—") + "</td>" +
+        '<td class="num"><b>' + n0(r.forecast) + "</b></td>" +
+        '<td class="num">' + n0(r.lo) + " – " + n0(r.hi) + "</td>" +
+        "</tr>";
+    }).join("") +
+      '<tr class="total-row"><td>Итого</td><td>' + fc.length + " дней</td>" +
+      '<td class="num">' + n0(total) + '</td><td class="num">в среднем ' + n0(mean) + " / день</td></tr>";
+    setPrintMeta("Прогноз посещаемости · " +
+      (fut.length ? dateRu(fut[0].d) + " — " + dateRu(fut[fut.length - 1].d) : "нет данных") +
+      " · модель " + (sel ? sel.model : "—"));
   }
 
   /* ---------- filters UI ---------- */
@@ -639,6 +745,13 @@
     from.min = M.dates[0]; from.max = M.dates[M.dates.length - 1];
     to.min = M.dates[0]; to.max = M.dates[M.dates.length - 1];
     from.value = state.dateFrom; to.value = state.dateTo;
+    var pseg = document.getElementById("periodSeg");
+    if (pseg && M.period_presets) {
+      pseg.innerHTML = M.period_presets.map(function (p) {
+        return '<button type="button" data-preset="' + p.key + '">' + esc(p.label) + "</button>";
+      }).join("");
+    }
+    syncPeriodPreset();
   }
   function setActive(container, attr, value) {
     Array.prototype.forEach.call(document.querySelectorAll("#" + container + " button"), function (b) {
@@ -647,6 +760,102 @@
   }
   function clearCache() { cache = {}; }
 
+  function syncPeriodPreset() {
+    var seg = document.getElementById("periodSeg");
+    if (!seg) return;
+    var current = (M.period_presets || []).filter(function (p) {
+      return p.from === state.dateFrom && p.to === state.dateTo;
+    })[0];
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      b.classList.toggle("active", !!current && b.getAttribute("data-preset") === current.key);
+    });
+  }
+  function setDateRange(from, to) {
+    state.dateFrom = from;
+    state.dateTo = to;
+    document.getElementById("dateFrom").value = from;
+    document.getElementById("dateTo").value = to;
+    syncPeriodPreset();
+  }
+  function applyFilterDefaults() {
+    state.city = "all";
+    state.device = "all";
+    state.age = "all";
+    state.group = "all";
+    document.getElementById("cityFilter").value = "all";
+    document.getElementById("deviceFilter").value = "all";
+    document.getElementById("ageFilter").value = "all";
+    setActive("groupSeg", "data-group", "all");
+    setDateRange(M.dates[0], M.dates[M.dates.length - 1]);
+  }
+  function renderActiveFilters() {
+    var el = document.getElementById("activeFilters");
+    if (!el) return;
+    var chips = [];
+    if (state.dateFrom !== M.dates[0] || state.dateTo !== M.dates[M.dates.length - 1]) {
+      chips.push({ f: "period", text: "Период: " + dateShort(state.dateFrom) + "–" + dateShort(state.dateTo) });
+    }
+    if (state.city !== "all") chips.push({ f: "city", text: "Город: " + state.city });
+    if (state.device !== "all") chips.push({ f: "device", text: "Устройство: " + state.device });
+    if (state.age !== "all") chips.push({ f: "age", text: "Возраст: " + state.age });
+    if (state.group !== "all") chips.push({ f: "group", text: "Группа: " + (state.group === "0" ? "A" : "B") });
+    if (!chips.length) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = '<span class="label">Активные фильтры</span>' +
+      chips.map(function (c) {
+        return '<span class="chip filter-chip">' + esc(c.text) +
+          '<button type="button" data-filter="' + c.f + '" aria-label="Убрать фильтр">×</button></span>';
+      }).join("") +
+      '<button class="chip-clear" type="button" id="clearFiltersChip">Сбросить всё</button>';
+  }
+  function clearFilters() {
+    applyFilterDefaults();
+    clearCache();
+    renderAB();
+    showToast("Фильтры очищены");
+  }
+  function removeFilter(name) {
+    if (name === "period") {
+      setDateRange(M.dates[0], M.dates[M.dates.length - 1]);
+    } else if (name === "group") {
+      state.group = "all";
+      setActive("groupSeg", "data-group", "all");
+    } else {
+      state[name] = "all";
+      var map = { city: "cityFilter", device: "deviceFilter", age: "ageFilter" };
+      if (map[name]) document.getElementById(map[name]).value = "all";
+    }
+    clearCache();
+    renderAB();
+    showToast("Фильтр снят");
+  }
+  function exportCurrent() {
+    if (state.tab === "ab") {
+      var idx = filteredIndexes();
+      if (!idx.length) { showToast("Нет данных для экспорта"); return; }
+      var rows = [["Дата", "Группа", "Город", "Устройство", "Возраст", "Транзакция", "ID пользователя"]];
+      idx.forEach(function (j) {
+        rows.push([
+          M.dates[S.d[j]], GROUPS[S.g[j]], M.cities[S.c[j]], M.devices[S.v[j]],
+          M.ages[S.a[j]], S.t[j] ? 1 : 0, (M.users && M.users[S.u[j]]) || S.u[j]
+        ]);
+      });
+      downloadCsv("ab_sessions_" + state.dateFrom + "_" + state.dateTo + ".csv", rows);
+      showToast("Скачано строк: " + n0(idx.length));
+    } else {
+      var fut = M.forecast.filter(function (r) { return r.is_forecast; });
+      if (!fut.length) { showToast("Нет данных прогноза"); return; }
+      var rows2 = [["Дата", "Прогноз", "Нижняя граница 90 %", "Верхняя граница 90 %"]];
+      fut.forEach(function (r) { rows2.push([r.d, r.forecast, r.lo, r.hi]); });
+      downloadCsv("traffic_forecast.csv", rows2);
+      showToast("Прогноз выгружен: " + fut.length + " дней");
+    }
+  }
+
   function bind() {
     document.getElementById("dateFrom").addEventListener("change", function () {
       state.dateFrom = this.value || M.dates[0];
@@ -654,6 +863,7 @@
         state.dateTo = state.dateFrom;
         document.getElementById("dateTo").value = state.dateTo;
       }
+      syncPeriodPreset();
       clearCache(); renderAB();
     });
     document.getElementById("dateTo").addEventListener("change", function () {
@@ -662,6 +872,7 @@
         state.dateFrom = state.dateTo;
         document.getElementById("dateFrom").value = state.dateFrom;
       }
+      syncPeriodPreset();
       clearCache(); renderAB();
     });
     [["cityFilter", "city"], ["deviceFilter", "device"], ["ageFilter", "age"]].forEach(function (p) {
@@ -669,6 +880,22 @@
         state[p[1]] = this.value; clearCache(); renderAB();
       });
     });
+    document.getElementById("periodSeg").addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      var preset = (M.period_presets || []).filter(function (p) { return p.key === b.getAttribute("data-preset"); })[0];
+      if (!preset) return;
+      setDateRange(preset.from, preset.to);
+      clearCache(); renderAB();
+    });
+    document.getElementById("clearFiltersBtn").addEventListener("click", clearFilters);
+    document.getElementById("activeFilters").addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.id === "clearFiltersChip") { clearFilters(); return; }
+      var name = b.getAttribute("data-filter");
+      if (name) removeFilter(name);
+    });
+    document.getElementById("exportBtn").addEventListener("click", exportCurrent);
+    document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
     document.getElementById("groupSeg").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       state.group = b.getAttribute("data-group");
@@ -715,6 +942,8 @@
     });
     document.getElementById("abView").hidden = tab !== "ab";
     document.getElementById("forecastView").hidden = tab !== "forecast";
+    var exportLabel = document.getElementById("exportLabel");
+    if (exportLabel) exportLabel.textContent = tab === "ab" ? "CSV" : "CSV прогноза";
     if (tab === "ab") {
       document.getElementById("pageTitle").textContent = "A/B-тест: конверсия и вовлечённость";
       document.getElementById("pageSubtitle").textContent = "Сравнение групп A и B по конверсии в транзакцию и сессиям на пользователя";
@@ -730,21 +959,15 @@
   }
 
   function reset() {
-    state.dateFrom = M.dates[0];
-    state.dateTo = M.dates[M.dates.length - 1];
-    state.city = "all"; state.device = "all"; state.age = "all"; state.group = "all";
+    applyFilterDefaults();
     state.dim = "city"; state.metric = "conv"; state.range = 90;
-    document.getElementById("dateFrom").value = state.dateFrom;
-    document.getElementById("dateTo").value = state.dateTo;
-    document.getElementById("cityFilter").value = "all";
-    document.getElementById("deviceFilter").value = "all";
-    document.getElementById("ageFilter").value = "all";
-    setActive("groupSeg", "data-group", "all");
     setActive("dimSeg", "data-dim", "city");
     setActive("metricSeg", "data-metric", "conv");
     setActive("rangeSeg", "data-range", 90);
+    syncPeriodPreset();
     clearCache();
     if (state.tab === "ab") renderAB(); else renderForecast();
+    showToast("Дашборд сброшен");
   }
 
   function init() {

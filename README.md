@@ -18,6 +18,15 @@ start datalens_data\dashboard.html
 KPI, доверительные интервалы и p-value пересчитываются на лету. Есть вкладка
 «Прогноз» с горизонтом 30/60/90 дней и 90 % интервалом.
 
+Что упрощает работу:
+
+- быстрые пресеты периода «Весь / 1-я нед. / 2-я нед.»;
+- строка активных фильтров с удалением по одному и кнопкой «Сбросить всё»;
+- подсказки «?» у KPI и раскрывающийся блок «Что означают метрики и p-value»;
+- таблица «Детали по срезам» с p-value и поправкой FDR;
+- таблица прогноза по дням с 90 % интервалом;
+- кнопки «CSV» (выгрузка отфильтрованных сессий или прогноза) и «Печать» (PDF).
+
 ## Быстрый запуск
 
 ```powershell
@@ -25,7 +34,7 @@ cd C:\Users\Пользователь\PycharmProjects\PythonProject4\ANAL
 ..\.venv\Scripts\python.exe datalens_dashboard.py
 ```
 
-Зависимости уже стоят в `..\.venv` (pandas, numpy, scipy, statsmodels, matplotlib).
+Зависимости уже стоят в `..\.venv` (pandas, numpy, scipy, statsmodels, matplotlib, plotly).
 Если окружение пересоздаётся:
 
 ```powershell
@@ -62,6 +71,7 @@ cd C:\Users\Пользователь\PycharmProjects\PythonProject4\ANAL
 | `dashboard.html` | готовый интерактивный дашборд в стиле DataLens |
 | `preview_dashboard.png` | превью интерактивного дашборда, вкладка A/B |
 | `preview_forecast_tab.png` | превью вкладки «Прогноз» |
+| `preview_mobile.png` | превью мобильной версии |
 | `preview_groups.png` | превью: конверсия и сессии/пользователя с ДИ |
 | `preview_slices.png` | превью: срезы city / device / age |
 | `preview_forecast.png` | превью: факт + прогноз + 90 % ДИ |
