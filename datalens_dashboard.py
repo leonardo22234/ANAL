@@ -1588,6 +1588,8 @@ def build_datalens_guide(
     guide.append("")
     guide.append("Инструкция описывает сборку панели из CSV, которые создаёт `datalens_dashboard.py`.")
     guide.append("")
+    guide.append("> Готовый интерактивный дашборд без арендатора DataLens уже собран: `dashboard.html` (открывается в браузере). Эта инструкция — для публикации в самом DataLens.")
+    guide.append("")
     guide.append("## 0. Кратко о результатах")
     guide.append("")
     guide.append(
@@ -1613,6 +1615,7 @@ def build_datalens_guide(
     guide.append(f"| `traffic_daily_forecast.csv` | день | {len(forecast_df)} | факт, fitted, прогноз, 90 % ДИ |")
     guide.append(f"| `forecast_validation.csv` | модель × фолд | {CV_FOLDS * 3} | качество моделей |")
     guide.append("| `forecast_model_summary.csv` | модель | 3 | средние метрики и выбор модели |")
+    guide.append("| `dashboard.html` | страница | — | готовый интерактивный дашборд в стиле DataLens |")
     guide.append("")
     guide.append("## 2. Подключение")
     guide.append("")

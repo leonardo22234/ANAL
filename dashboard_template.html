@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B-тест и прогноз посещаемости — DataLens-style dashboard</title>
+<style>
+:root{
+  --bg:#f4f6fb;
+  --card:#ffffff;
+  --text:#111827;
+  --muted:#6b7280;
+  --muted-2:#9aa3b2;
+  --line:#e7eaf1;
+  --navy:#0b1220;
+  --navy-2:#111c33;
+  --blue:#335cff;
+  --blue-soft:#eef2ff;
+  --orange:#ff7a45;
+  --orange-soft:#fff2ec;
+  --green:#12b76a;
+  --green-soft:#e9f9f1;
+  --red:#e5484d;
+  --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.05);
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:14px;
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.app{display:flex;min-height:100vh}
+
+/* ---------- sidebar ---------- */
+.sidebar{
+  width:236px;flex:0 0 236px;background:var(--navy);color:#cbd5e1;
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  padding:20px 14px 16px;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 22px}
+.brand-mark{
+  width:38px;height:38px;border-radius:11px;flex:0 0 38px;
+  background:linear-gradient(135deg,#4d7cff,#2f4bff);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 16px rgba(51,92,255,.35);
+}
+.brand-mark svg{width:21px;height:21px;fill:#fff}
+.brand-name{font-weight:700;font-size:15px;color:#fff;letter-spacing:.2px;line-height:1.15}
+.brand-sub{font-size:10.5px;color:#7c8aa5;margin-top:2px;letter-spacing:.4px;text-transform:uppercase}
+.nav-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#5d6b85;padding:10px 10px 7px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav-item{
+  display:flex;align-items:center;gap:11px;border:0;background:transparent;color:#aebbd0;
+  padding:10px 11px;border-radius:10px;font-size:13.5px;text-align:left;width:100%;
+  transition:background .15s,color .15s;position:relative;
+}
+.nav-item svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 17px}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav-item.active{background:rgba(77,124,255,.16);color:#fff}
+.nav-item.active::before{
+  content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:3px;
+  border-radius:0 4px 4px 0;background:#4d7cff;
+}
+.sidebar-foot{margin-top:auto;padding:14px 9px 2px;border-top:1px solid rgba(255,255,255,.08)}
+.sidebar-foot .label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#5d6b85;margin-bottom:5px}
+.sidebar-foot .value{font-size:12px;color:#c4cee0;line-height:1.5}
+.sidebar-foot .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:1px}
+
+/* ---------- main ---------- */
+.main{flex:1;min-width:0;padding:22px 30px 40px}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}
+.crumbs{font-size:11.5px;color:var(--muted-2);letter-spacing:.02em;margin-bottom:4px}
+.crumbs b{color:var(--muted);font-weight:500}
+h1{font-size:25px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;font-weight:700}
+.subtitle{font-size:12.5px;color:var(--muted);margin:0}
+.top-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding-top:4px}
+.updated{font-size:11.5px;color:var(--muted-2);text-align:right;line-height:1.35}
+.btn{
+  border:1px solid var(--line);background:#fff;color:#344054;border-radius:10px;
+  padding:8px 12px;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:7px;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.btn:hover{border-color:#cfd6e4;box-shadow:0 2px 8px rgba(16,24,40,.06)}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#2549e6}
+
+/* ---------- filters ---------- */
+.filters{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:13px 16px;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;
+  box-shadow:var(--shadow);margin-bottom:18px;
+}
+.filter{display:flex;flex-direction:column;gap:5px;min-width:120px}
+.filter > label{font-size:9.5px;text-transform:uppercase;letter-spacing:.11em;color:var(--muted-2);font-weight:600}
+.filter select,.filter input{
+  border:1px solid var(--line);border-radius:9px;background:#fbfcfe;color:#1f2937;
+  padding:7px 9px;font-size:12.5px;outline:none;height:34px;
+}
+.filter select:focus,.filter input:focus{border-color:#9db0ff;box-shadow:0 0 0 3px rgba(51,92,255,.10)}
+.filter.period{min-width:236px}
+.period-row{display:flex;align-items:center;gap:6px}
+.period-row input{width:112px}
+.period-row span{color:var(--muted-2);font-size:11px}
+.seg{display:inline-flex;background:#f2f4f9;border-radius:9px;padding:3px;gap:2px}
+.seg button{
+  border:0;background:transparent;color:#667085;border-radius:7px;padding:6px 10px;
+  font-size:12px;font-weight:500;white-space:nowrap;transition:all .15s;
+}
+.seg button.active{background:#fff;color:#111827;box-shadow:0 1px 2px rgba(16,24,40,.10)}
+.seg button:hover:not(.active){color:#344054}
+.filter-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;background:var(--blue-soft);color:#2f4bd8;
+  border-radius:999px;padding:5px 10px;font-size:11px;font-weight:500;
+}
+.chip button{border:0;background:transparent;color:#2f4bd8;padding:0;font-size:13px;line-height:1}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 17px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.kpi::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--blue);opacity:.85}
+.kpi.alt::after{background:var(--orange)}
+.kpi.pval::after{background:#7c8aa5}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.kpi-label{font-size:11.5px;color:var(--muted);font-weight:500;letter-spacing:.01em}
+.kpi-icon{
+  width:26px;height:26px;border-radius:8px;background:var(--blue-soft);color:var(--blue);
+  display:flex;align-items:center;justify-content:center;flex:0 0 26px;
+}
+.kpi.alt .kpi-icon{background:var(--orange-soft);color:var(--orange)}
+.kpi.pval .kpi-icon{background:#f2f4f9;color:#667085}
+.kpi-icon svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9}
+.kpi-value{font-size:27px;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin-bottom:4px}
+.kpi-value small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:2px}
+.kpi-sub{font-size:12px;color:#475467;font-weight:500;min-height:17px}
+.kpi-sub .a{color:var(--blue)}
+.kpi-sub .b{color:var(--orange)}
+.kpi-foot{font-size:10.5px;color:var(--muted-2);margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:600;letter-spacing:.02em}
+.badge.sig{background:var(--green-soft);color:#067647}
+.badge.ns{background:#f2f4f9;color:#667085}
+.badge.warn{background:#fff6e6;color:#b54708}
+
+/* ---------- cards & charts ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:16px 17px 12px;min-width:0;
+}
+.card.full{grid-column:1 / -1}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:6px}
+.card-head h2{font-size:14.5px;line-height:1.3;margin:0 0 3px;font-weight:650;letter-spacing:-.01em}
+.card-head p{font-size:11.5px;color:var(--muted);margin:0}
+.card-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.plot{width:100%;height:310px}
+.plot.tall{height:370px}
+.plot.forecast{height:410px}
+.hint{font-size:10.5px;color:var(--muted-2);white-space:nowrap}
+.empty{
+  display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted-2);
+  font-size:12.5px;text-align:center;padding:20px;
+}
+
+/* ---------- table ---------- */
+.table-wrap{overflow-x:auto;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th{
+  text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted-2);
+  font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+td{padding:10px;border-bottom:1px solid #f0f2f7;color:#344054;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sig td{background:#fbfefc}
+tr.sig td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+.metric-name{font-weight:500;color:#1f2937}
+.test-note{display:block;font-size:10.5px;color:var(--muted-2);margin-top:2px}
+.pill{display:inline-block;border-radius:6px;padding:2px 6px;font-size:10.5px;font-weight:600}
+.pill.sig{background:var(--green-soft);color:#067647}
+.pill.ns{background:#f2f4f9;color:#667085}
+
+/* ---------- notes ---------- */
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:2px}
+.note{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+.note h3{font-size:12px;margin:0 0 5px;font-weight:650}
+.note p{font-size:11.3px;color:var(--muted);margin:0;line-height:1.55}
+.footer{margin-top:22px;font-size:10.5px;color:var(--muted-2);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ---------- forecast ---------- */
+.forecast-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:2px 0 14px;flex-wrap:wrap}
+.forecast-head h2{font-size:16px;margin:0 0 3px;letter-spacing:-.01em}
+.forecast-head p{font-size:12px;color:var(--muted);margin:0}
+.model-tag{display:inline-flex;align-items:center;gap:6px;background:var(--blue-soft);color:#2f4bd8;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600}
+.model-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+[hidden]{display:none !important}
+
+@media (max-width:1180px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:980px){
+  .sidebar{width:74px;flex-basis:74px;padding:18px 10px}
+  .brand{padding:2px 2px 18px;justify-content:center}
+  .brand-text,.nav-label,.sidebar-foot,.nav-item span{display:none}
+  .nav-item{justify-content:center;padding:11px}
+  .main{padding:18px 18px 32px}
+  .grid{grid-template-columns:1fr}
+  .notes{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  .app{display:block}
+  .sidebar{position:static;width:100%;height:auto;flex-direction:row;align-items:center;padding:10px 12px}
+  .brand{padding:0;margin-right:10px}
+  .brand-mark{width:32px;height:32px;flex-basis:32px}
+  .nav{flex-direction:row;gap:4px}
+  .nav-item{padding:8px}
+  .nav-item.active::before{display:none}
+  .main{padding:16px 12px 28px}
+  .topbar{flex-direction:column;gap:10px}
+  .top-actions{width:100%;justify-content:space-between}
+  .kpis{grid-template-columns:1fr}
+  .filters{padding:12px}
+  .filter{flex:1 1 140px}
+  .filter.period{flex-basis:100%}
+  .filter-actions{margin-left:0;width:100%}
+  .plot,.plot.tall{height:300px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">A/B Analytics</div>
+        <div class="brand-sub">DataLens style</div>
+      </div>
+    </div>
+    <div class="nav-label">Панель</div>
+    <nav class="nav">
+      <button class="nav-item active" data-tab="ab" type="button">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        <span>A/B-тест</span>
+      </button>
+      <button class="nav-item" data-tab="forecast" type="button">
+        <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/></svg>
+        <span>Прогноз</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="label">Период теста</div>
+      <div class="value"><span class="dot"></span>27.10 — 10.11.2025</div>
+      <div class="value" style="margin-top:5px">5 000 пользователей<br>35 328 сессий</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumbs">Дашборды <b>/</b> A/B-тест</div>
+        <h1 id="pageTitle">A/B-тест: конверсия и вовлечённость</h1>
+        <p class="subtitle" id="pageSubtitle">Сравнение групп A и B по конверсии в транзакцию и сессиям на пользователя</p>
+      </div>
+      <div class="top-actions">
+        <div class="updated">Обновлено<br><b id="generatedAt">—</b></div>
+        <button class="btn" id="resetBtn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          Сбросить
+        </button>
+      </div>
+    </header>
+
+    <section id="abView">
+      <div class="filters" id="abFilters">
+        <div class="filter period">
+          <label>Период</label>
+          <div class="period-row">
+            <input type="date" id="dateFrom" aria-label="Дата начала">
+            <span>—</span>
+            <input type="date" id="dateTo" aria-label="Дата окончания">
+          </div>
+        </div>
+        <div class="filter">
+          <label>Город</label>
+          <select id="cityFilter"></select>
+        </div>
+        <div class="filter">
+          <label>Устройство</label>
+          <select id="deviceFilter"></select>
+        </div>
+        <div class="filter">
+          <label>Возраст</label>
+          <select id="ageFilter"></select>
+        </div>
+        <div class="filter">
+          <label>Группа</label>
+          <div class="seg" id="groupSeg">
+            <button type="button" data-group="all" class="active">A и B</button>
+            <button type="button" data-group="0">A</button>
+            <button type="button" data-group="1">B</button>
+          </div>
+        </div>
+        <div class="filter-actions">
+          <span class="chip" id="rowsChip">—</span>
+        </div>
+      </div>
+
+      <section class="kpis">
+        <article class="kpi">
+          <div class="kpi-top">
+            <span class="kpi-label">Пользователей в тесте</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          </div>
+          <div class="kpi-value" id="kpiUsers">—</div>
+          <div class="kpi-sub" id="kpiUsersSub">—</div>
+          <div class="kpi-foot" id="kpiUsersFoot">—</div>
+        </article>
+
+        <article class="kpi alt">
+          <div class="kpi-top">
+            <span class="kpi-label">Конверсия сессии в транзакцию</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 9l-5 5-3-3-4 4"/></svg></span>
+          </div>
+          <div class="kpi-value" id="kpiConv">—</div>
+          <div class="kpi-sub" id="kpiConvSub">—</div>
+          <div class="kpi-foot" id="kpiConvFoot">—</div>
+        </article>
+
+        <article class="kpi pval">
+          <div class="kpi-top">
+            <span class="kpi-label">p-value различий</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M4 19c3-8 5-12 8-12s5 4 8 12"/><path d="M7 19h10"/></svg></span>
+          </div>
+          <div class="kpi-value" id="kpiP">—</div>
+          <div class="kpi-sub" id="kpiPSub">—</div>
+          <div class="kpi-foot" id="kpiPFoot">—</div>
+        </article>
+
+        <article class="kpi">
+          <div class="kpi-top">
+            <span class="kpi-label">Сессий на пользователя</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg></span>
+          </div>
+          <div class="kpi-value" id="kpiSpu">—</div>
+          <div class="kpi-sub" id="kpiSpuSub">—</div>
+          <div class="kpi-foot" id="kpiSpuFoot">—</div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Конверсия в транзакцию по группам</h2>
+              <p>Доля сессий с транзакцией, 95 % доверительный интервал</p>
+            </div>
+            <div class="card-tools"><span class="hint">Wilson CI</span></div>
+          </div>
+          <div class="plot" id="chartConv"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Сессии на пользователя по группам</h2>
+              <p>Завершённые сессии / уникальные пользователи</p>
+            </div>
+            <div class="card-tools"><span class="hint">95 % CI</span></div>
+          </div>
+          <div class="plot" id="chartSpu"></div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card full">
+          <div class="card-head">
+            <div>
+              <h2>Метрики по срезам</h2>
+              <p id="sliceSubtitle">Конверсия сессии в транзакцию по городам</p>
+            </div>
+            <div class="card-tools">
+              <div class="seg" id="dimSeg">
+                <button type="button" data-dim="city" class="active">Город</button>
+                <button type="button" data-dim="device">Устройство</button>
+                <button type="button" data-dim="age_group">Возраст</button>
+              </div>
+              <div class="seg" id="metricSeg">
+                <button type="button" data-metric="conv" class="active">Конверсия</button>
+                <button type="button" data-metric="spu">Сессии/чел.</button>
+              </div>
+            </div>
+          </div>
+          <div class="plot tall" id="chartSlices"></div>
+          <div class="hint" style="margin-top:2px">* — меньше 30 пользователей или 100 сессий: оценка ненадёжна. Фильтр по выбранному измерению не применяется к его же графику.</div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card full">
+          <div class="card-head">
+            <div>
+              <h2>Статистические тесты</h2>
+              <p>Рассчитано на полной выборке A/B; при интерактивных фильтрах p-value в таблице не пересчитывается</p>
+            </div>
+            <div class="card-tools"><span class="hint">α = 0,05</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Метрика</th>
+                  <th class="num">A</th>
+                  <th class="num">B</th>
+                  <th class="num">Разница B−A</th>
+                  <th class="num">p-value</th>
+                  <th>Вывод</th>
+                </tr>
+              </thead>
+              <tbody id="testsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="notes">
+        <article class="note">
+          <h3>Как считаем</h3>
+          <p>Конверсия — доля сессий с транзакцией. Сессии на пользователя — завершённые сессии, делённые на уникальных пользователей. Пользователи без группы (19) исключены из A/B-сравнения.</p>
+        </article>
+        <article class="note">
+          <h3>Доверительные интервалы</h3>
+          <p>Для долей — интервал Уилсона, для средних — t-интервал. На графиках срезов ячейки с малой выборкой помечены «*»; p-value срезов скорректированы по FDR.</p>
+        </article>
+        <article class="note">
+          <h3>Ограничения</h3>
+          <p>p-value и ДИ в таблице статичны. Доля пользователей с транзакцией ≈ 99,6 % — эффект потолка, поэтому основная метрика — конверсия сессий. Период A/B: 27.10–10.11.2025.</p>
+        </article>
+      </section>
+    </section>
+
+    <section id="forecastView" hidden>
+      <div class="forecast-head">
+        <div>
+          <h2>Ежедневная посещаемость и прогноз</h2>
+          <p>Модель Holt-Winters с недельной сезонностью; горизонт 14 дней и 90 % интервал</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="model-tag"><span class="dot"></span><span id="modelTag">—</span></span>
+          <div class="seg" id="rangeSeg">
+            <button type="button" data-range="30">30 дней</button>
+            <button type="button" data-range="60">60 дней</button>
+            <button type="button" data-range="90" class="active">90 дней</button>
+            <button type="button" data-range="0">Весь период</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="kpis">
+        <article class="kpi">
+          <div class="kpi-top"><span class="kpi-label">Прогноз на 14 дней</span><span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/></svg></span></div>
+          <div class="kpi-value" id="fcTotal">—</div>
+          <div class="kpi-sub" id="fcTotalSub">—</div>
+          <div class="kpi-foot">суммарно визитов</div>
+        </article>
+        <article class="kpi alt">
+          <div class="kpi-top"><span class="kpi-label">Среднее в день</span><span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span></div>
+          <div class="kpi-value" id="fcMean">—</div>
+          <div class="kpi-sub" id="fcMeanSub">—</div>
+          <div class="kpi-foot">визитов в день</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-top"><span class="kpi-label">Качество модели</span><span class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4.5-3.4 7-8 8-4.6-1-8-3.5-8-8V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span></div>
+          <div class="kpi-value" id="fcMape">—</div>
+          <div class="kpi-sub" id="fcMapeSub">—</div>
+          <div class="kpi-foot">MAPE на кросс-валидации</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-top"><span class="kpi-label">Горизонт прогноза</span><span class="kpi-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span></div>
+          <div class="kpi-value" id="fcHorizon">—</div>
+          <div class="kpi-sub" id="fcHorizonSub">—</div>
+          <div class="kpi-foot">дата начала — дата окончания</div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card full">
+          <div class="card-head">
+            <div>
+              <h2>Факт, модель и прогноз</h2>
+              <p id="forecastChartSub">Ежедневные визиты; закрашенная область — 90 % доверительный интервал</p>
+            </div>
+            <div class="card-tools"><span class="hint">наведите на точку</span></div>
+          </div>
+          <div class="plot forecast" id="chartForecast"></div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="card full">
+          <div class="card-head">
+            <div>
+              <h2>Сравнение моделей</h2>
+              <p>Средние метрики по трём фолдам кросс-валидации, горизонт 14 дней</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Модель</th><th class="num">MAPE</th><th class="num">MAE</th><th class="num">RMSE</th><th>Выбор</th></tr>
+              </thead>
+              <tbody id="modelsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="notes">
+        <article class="note">
+          <h3>Данные</h3>
+          <p>Дневной ряд посещаемости: 21.05–17.11.2025, 177 наблюдений. Четыре пропущенных дня восстановлены по тому же дню недели и помечены в CSV флагом is_imputed.</p>
+        </article>
+        <article class="note">
+          <h3>Сезонность</h3>
+          <p>Выходные дают заметный провал посещаемости, поэтому модель использует недельный сезонный цикл. Праздничный флаг почти совпадает с выходными и отдельно не моделируется.</p>
+        </article>
+        <article class="note">
+          <h3>Трактовка</h3>
+          <p>90 % интервал отражает неопределённость модели, а не гарантию. На горизонте 14 дней CV MAPE ≈ 7,3 %; на последнем hold-out — около 9,1 %.</p>
+        </article>
+      </section>
+    </section>
+
+    <div class="footer">
+      <span>Источники: sessions_per_user.csv · all_sessions.csv · events.csv · daily_metrics_visits.csv · users_ab.csv</span>
+      <span>Расчёт: datalens_dashboard.py · визуализация: Plotly</span>
+    </div>
+  </main>
+</div>
+
+<script>__PLOTLY_JS__</script>
+<script>const DATA = __DATA_JSON__;</script>
+<script>__APP_JS__</script>
+</body>
+</html>
